@@ -533,8 +533,11 @@ class LiDARViewer {
 
         // Initialize 3D viewer when tab is selected
         if (tabName === 'viewer3d' && !this.viewer3d) {
-            // Small delay to ensure panel is visible
+            // Small delay to ensure panel is visible and has dimensions
             setTimeout(() => this.init3DViewer(), 100);
+        } else if (tabName === 'viewer3d' && this.viewer3d) {
+            // Resize renderer if already initialized
+            setTimeout(() => this.onViewerResize(), 100);
         }
     }
 
@@ -629,7 +632,19 @@ class LiDARViewer {
         }
 
         if (this.viewer3d) {
-            this.viewer3d.dispose();
+            if (this.viewer3d.resizeObserver) {
+                this.viewer3d.resizeObserver.disconnect();
+            }
+            // Dispose Three.js resources
+            if (this.viewer3d.renderer) {
+                this.viewer3d.renderer.dispose();
+            }
+            if (this.viewer3d.pointsGeometry) {
+                this.viewer3d.pointsGeometry.dispose();
+            }
+            if (this.viewer3d.pointsMaterial) {
+                this.viewer3d.pointsMaterial.dispose();
+            }
             this.viewer3d = null;
         }
 
@@ -668,7 +683,8 @@ class LiDARViewer {
             measurementObjects: [],
             fps: 0,
             lastTime: performance.now(),
-            frameCount: 0
+            frameCount: 0,
+            resizeObserver: null
         };
 
         const { scene, camera, renderer, controls } = this.viewer3d;
@@ -701,6 +717,10 @@ class LiDARViewer {
         this.viewer3d.controls.minDistance = 0.1;
         this.viewer3d.controls.maxDistance = maxDim * 10;
         this.viewer3d.controls.target.copy(center);
+
+        // ResizeObserver for automatic resizing
+        this.viewer3d.resizeObserver = new ResizeObserver(() => this.onViewerResize());
+        this.viewer3d.resizeObserver.observe(container);
 
         // Lights
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
