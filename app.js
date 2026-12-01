@@ -689,7 +689,12 @@ class LiDARViewer {
         camera.lookAt(center);
 
         // OrbitControls
-        this.viewer3d.controls = new THREE.OrbitControls(camera, renderer.domElement);
+        const OrbitControls = THREE.OrbitControls || window.OrbitControls;
+        if (!OrbitControls) {
+            console.error('OrbitControls not loaded. Check three-stdlib CDN.');
+            return;
+        }
+        this.viewer3d.controls = new OrbitControls(camera, renderer.domElement);
         this.viewer3d.controls.enableDamping = true;
         this.viewer3d.controls.dampingFactor = 0.05;
         this.viewer3d.controls.screenSpacePanning = true;
