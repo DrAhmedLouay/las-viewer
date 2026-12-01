@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عارض ملفات LiDAR LAS | LiDAR LAS Viewer</title>
+    <meta name="description" content="عارض تفاعلي لملفات سحابة النقاط LiDAR (تنسيق LAS 1.0-1.4)">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="16" cy="16" r="14" stroke-dasharray="87.9 87.9" stroke-dashoffset="22"/>
+                        <circle cx="16" cy="16" r="4" fill="currentColor"/>
+                        <circle cx="8" cy="8" r="1.5" fill="currentColor" opacity="0.6"/>
+                        <circle cx="24" cy="24" r="1.5" fill="currentColor" opacity="0.6"/>
+                        <circle cx="24" cy="8" r="1.5" fill="currentColor" opacity="0.6"/>
+                        <circle cx="8" cy="24" r="1.5" fill="currentColor" opacity="0.6"/>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h1>عارض ملفات LiDAR LAS</h1>
+                    <p class="subtitle">استعرض، حلل، وصدر ملفات سحابة النقاط (Point Cloud) بتنسيق LAS 1.0-1.4</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-ghost" id="themeToggle" aria-label="تبديل المظهر">
+                        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="5"/>
+                            <line x1="12" y1="1" x2="12" y2="3"/>
+                            <line x1="12" y1="21" x2="12" y2="23"/>
+                            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                            <line x1="1" y1="12" x2="3" y2="12"/>
+                            <line x1="21" y1="12" x2="23" y2="12"/>
+                            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                        </svg>
+                        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                        </svg>
+                    </button>
+                    <a href="https://github.com/DrAhmedLouay/lidar-viewer" target="_blank" class="btn btn-ghost github-link" aria-label="GitHub">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="upload-section">
+                <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="منطقة رفع الملفات">
+                    <input type="file" id="fileInput" accept=".las,.laz" hidden aria-hidden="true">
+                    <div class="drop-zone-content">
+                        <div class="upload-icon">
+                            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <circle cx="24" cy="24" r="20" stroke-dasharray="125.6 125.6" stroke-dashoffset="31.4"/>
+                                <circle cx="24" cy="24" r="6" fill="currentColor"/>
+                                <circle cx="12" cy="12" r="2" fill="currentColor" opacity="0.5"/>
+                                <circle cx="36" cy="36" r="2" fill="currentColor" opacity="0.5"/>
+                                <circle cx="36" cy="12" r="2" fill="currentColor" opacity="0.5"/>
+                                <circle cx="12" cy="36" r="2" fill="currentColor" opacity="0.5"/>
+                            </svg>
+                        </div>
+                        <h2>اسحب ملف <strong>.las / .laz</strong> هنا</h2>
+                        <p>أو انقر لاختيار ملف من جهازك</p>
+                        <div class="upload-hints">
+                            <span class="hint-badge">LAS 1.0 - 1.4</span>
+                            <span class="hint-badge">Binary Format</span>
+                            <span class="hint-badge">حتى 500MB</span>
+                        </div>
+                        <button class="btn btn-primary select-file-btn" id="selectFileBtn">اختر ملف</button>
+                    </div>
+                    <div class="drop-zone-loading" hidden>
+                        <div class="spinner"></div>
+                        <p>جاري قراءة وتحليل الملف...</p>
+                        <div class="progress-bar"><div class="progress-fill"></div></div>
+                    </div>
+                </div>
+
+                <div class="file-info" id="fileInfo" hidden>
+                    <div class="file-header">
+                        <div class="file-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="16" y1="13" x2="8" y2="13"/>
+                                <line x1="16" y1="17" x2="8" y2="17"/>
+                                <polyline points="10 9 9 9 8 9"/>
+                            </svg>
+                        </div>
+                        <div class="file-meta">
+                            <h3 id="fileName"></h3>
+                            <div class="file-stats" id="fileStats"></div>
+                        </div>
+                    </div>
+                    <div class="meta-grid" id="metaGrid"></div>
+                    <div class="file-actions">
+                        <button class="btn btn-secondary" id="clearFile">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                            </svg>
+                            ملف جديد
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="workspace" id="workspace" hidden>
+                <div class="sidebar" id="sidebar">
+                    <div class="sidebar-tabs">
+                        <button class="tab-btn active" data-tab="header" role="tab" aria-selected="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                <line x1="9" y1="3" x2="9" y2="21"/>
+                            </svg>
+                            <span>الهيدر</span>
+                        </button>
+                        <button class="tab-btn" data-tab="vlrs" role="tab" aria-selected="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="3" y1="12" x2="21" y2="12"/>
+                                <line x1="3" y1="6" x2="21" y2="6"/>
+                                <line x1="3" y1="18" x2="21" y2="18"/>
+                            </svg>
+                            <span>VLRs</span>
+                        </button>
+                        <button class="tab-btn" data-tab="points" role="tab" aria-selected="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/>
+                                <circle cx="12" cy="12" r="6"/>
+                                <circle cx="12" cy="12" r="2"/>
+                            </svg>
+                            <span>النقاط</span>
+                        </button>
+                        <button class="tab-btn" data-tab="stats" role="tab" aria-selected="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="20" x2="18" y2="10"/>
+                                <line x1="12" y1="20" x2="12" y2="4"/>
+                                <line x1="6" y1="20" x2="6" y2="14"/>
+                            </svg>
+                            <span>الإحصائيات</span>
+                        </button>
+                    </div>
+
+                    <div class="tab-panels">
+                        <div class="tab-panel active" id="headerPanel" role="tabpanel">
+                            <div class="header-info" id="headerInfo"></div>
+                        </div>
+
+                        <div class="tab-panel" id="vlrsPanel" role="tabpanel">
+                            <div class="vlrs-list" id="vlrsList"></div>
+                        </div>
+
+                        <div class="tab-panel" id="pointsPanel" role="tabpanel">
+                            <div class="filter-controls">
+                                <label>
+                                    <span>تصنيف</span>
+                                    <select id="classificationFilter">
+                                        <option value="">الكل</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    <span>عدد النقاط للعرض</span>
+                                    <select id="pointsLimit">
+                                        <option value="100">100</option>
+                                        <option value="500" selected>500</option>
+                                        <option value="1000">1,000</option>
+                                        <option value="5000">5,000</option>
+                                        <option value="10000">10,000</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div class="points-table-wrapper">
+                                <table id="pointsTable">
+                                    <thead><tr></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="tab-panel" id="statsPanel" role="tabpanel">
+                            <div class="stats-grid" id="statsGrid"></div>
+                        </div>
+                    </div>
+
+                    <div class="sidebar-footer">
+                        <div class="export-actions">
+                            <button class="btn btn-primary" id="exportCSV">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="7 10 12 15 17 10"/>
+                                    <line x1="12" y1="15" x2="12" y2="3"/>
+                                </svg>
+                                تصدير CSV
+                            </button>
+                            <button class="btn btn-secondary" id="exportGeoJSON">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                                    <line x1="12" y1="22.08" x2="12" y2="12"/>
+                                </svg>
+                                تصدير GeoJSON
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="main-panel">
+                    <div class="overview-cards" id="overviewCards"></div>
+
+                    <div class="panel-tabs">
+                        <button class="panel-tab active" data-panel="summary" role="tab" aria-selected="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="3" y1="12" x2="21" y2="12"/>
+                                <line x1="3" y1="6" x2="21" y2="6"/>
+                                <line x1="3" y1="18" x2="21" y2="18"/>
+                            </svg>
+                            <span>الملخص</span>
+                        </button>
+                        <button class="panel-tab" data-panel="classification" role="tab" aria-selected="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/>
+                                <circle cx="12" cy="12" r="6"/>
+                                <circle cx="12" cy="12" r="2"/>
+                            </svg>
+                            <span>التصنيف</span>
+                        </button>
+                        <button class="panel-tab" data-panel="intensity" role="tab" aria-selected="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="20" x2="18" y2="10"/>
+                                <line x1="12" y1="20" x2="12" y2="4"/>
+                                <line x1="6" y1="20" x2="6" y2="14"/>
+                            </svg>
+                            <span>الشدة</span>
+                        </button>
+                        <button class="panel-tab" data-panel="elevation" role="tab" aria-selected="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M8 3 4 15l8 8 8-8-8-8Z"/>
+                                <line x1="12" y1="12" x2="12" y2="22"/>
+                            </svg>
+                            <span>الارتفاع</span>
+                        </button>
+                    </div>
+
+                    <div class="chart-container" id="chartContainer">
+                        <canvas id="distributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="empty-state" id="emptyState">
+                <div class="empty-icon">
+                    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="32" cy="32" r="28" stroke-dasharray="175.9 175.9" stroke-dashoffset="44"/>
+                        <circle cx="32" cy="32" r="8" fill="currentColor" opacity="0.3"/>
+                        <circle cx="20" cy="20" r="2" fill="currentColor" opacity="0.5"/>
+                        <circle cx="44" cy="44" r="2" fill="currentColor" opacity="0.5"/>
+                        <circle cx="44" cy="20" r="2" fill="currentColor" opacity="0.5"/>
+                        <circle cx="20" cy="44" r="2" fill="currentColor" opacity="0.5"/>
+                    </svg>
+                </div>
+                <h2>ابدأ بتحميل ملف LiDAR LAS</h2>
+                <p>اسحب وأفلت ملف <code>.las</code> أو <code>.laz</code> في المنطقة أعلاه، أو انقر لاختيار ملف</p>
+                <p class="hint">يدعم تنسيق LAS 1.0 - 1.4 (Binary) مع جميع تنسيقات النقاط (0-10)</p>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <div class="footer-content">
+                <p>عارض ملفات LiDAR LAS — يدعم ASPRS LAS 1.0-1.4 Specification</p>
+                <div class="footer-links">
+                    <a href="https://github.com/DrAhmedLouay/lidar-viewer" target="_blank">GitHub</a>
+                    <span>·</span>
+                    <a href="https://www.asprs.org/divisions-committees/lidar-division/laser-las-file-format-exchange-activities" target="_blank">مواصفات LAS</a>
+                    <span>·</span>
+                    <span>الإصدار 1.0.0</span>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <script src="las-parser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
