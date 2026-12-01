@@ -167,18 +167,33 @@ class LASParser {
         const offsetY = header.offsetY;
         const offsetZ = header.offsetZ;
 
-        // For performance, parse in batches
+        // Check if we have enough data for all points
+        const totalDataNeeded = numPoints * recordLength;
+        const availableData = view.byteLength - offset;
+        
+        if (availableData < totalDataNeeded) {
+            // Adjust number of points to what's actually available
+            const actualNumPoints = Math.floor(availableData / recordLength);
+            console.warn(`Not enough data for ${numPoints} points. Only ${actualNumPoints} points available.`);
+            numPoints = actualNumPoints;
+        }
+
         const batchSize = 10000;
         let pointOffset = offset;
 
         for (let i = 0; i < numPoints; i++) {
+            // Check bounds before reading each point
+            if (pointOffset + recordLength > view.byteLength) {
+                console.warn(`Reached end of data at point ${i}. Stopping.`);
+                break;
+            }
+            
             const point = this.parsePointRecord(view, pointOffset, formatID, scaleX, scaleY, scaleZ, offsetX, offsetY, offsetZ);
             points.push(point);
             pointOffset += recordLength;
 
-            // Progress indicator for large files
             if (i % batchSize === 0 && i > 0) {
-                // Could emit progress event here
+                // Progress indicator for large files
             }
         }
 
@@ -188,11 +203,18 @@ class LASParser {
     static parsePointRecord(view, offset, formatID, scaleX, scaleY, scaleZ, offsetX, offsetY, offsetZ) {
         const point = {};
 
+        // Helper to check bounds
+        const checkBounds = (bytes) => {
+            if (offset + bytes > view.byteLength) {
+                throw new Error(`Out of bounds access: need ${bytes} bytes at offset ${offset}, buffer length ${view.byteLength}`);
+            }
+        };
+
         // Common fields for all formats (first 20 bytes for format 0-5)
         // X, Y, Z (4 bytes each, int32)
-        point.rawX = view.getInt32(offset, true); offset += 4;
-        point.rawY = view.getInt32(offset, true); offset += 4;
-        point.rawZ = view.getInt32(offset, true); offset += 4;
+        checkBounds(4); point.rawX = view.getInt32(offset, true); offset += 4;
+        checkBounds(4); point.rawY = view.getInt32(offset, true); offset += 4;
+        checkBounds(4); point.rawZ = view.getInt32(offset, true); offset += 4;
 
         // Scaled coordinates
         point.x = point.rawX * scaleX + offsetX;
@@ -200,43 +222,46 @@ class LASParser {
         point.z = point.rawZ * scaleZ + offsetZ;
 
         // Intensity (2 bytes)
-        point.intensity = view.getUint16(offset, true); offset += 2;
+        checkBounds(2); point.intensity = view.getUint16(offset, true); offset += 2;
 
         // Return number, number of returns, scan direction, edge of flight line (1 byte packed)
-        const byte1 = view.getUint8(offset); offset += 1;
+        checkBounds(1); const byte1 = view.getUint8(offset); offset += 1;
         point.returnNumber = byte1 & 0x07;
         point.numberOfReturns = (byte1 >> 3) & 0x07;
         point.scanDirectionFlag = (byte1 >> 6) & 0x01;
         point.edgeOfFlightLine = (byte1 >> 7) & 0x01;
 
         // Classification (1 byte)
-        point.classification = view.getUint8(offset); offset += 1;
+        checkBounds(1); point.classification = view.getUint8(offset); offset += 1;
 
         // Scan angle rank (1 byte, signed)
-        point.scanAngleRank = view.getInt8(offset); offset += 1;
+        checkBounds(1); point.scanAngleRank = view.getInt8(offset); offset += 1;
 
         // User data (1 byte)
-        point.userData = view.getUint8(offset); offset += 1;
+        checkBounds(1); point.userData = view.getUint8(offset); offset += 1;
 
         // Point source ID (2 bytes)
-        point.pointSourceID = view.getUint16(offset, true); offset += 2;
+        checkBounds(2); point.pointSourceID = view.getUint16(offset, true); offset += 2;
 
         // Format-specific additional fields
-        if (formatID >= 1) {
+        // GPS time is in formats 1, 3, 4, 5
+        if (formatID === 1 || formatID === 3 || formatID === 4 || formatID === 5) {
             // GPS time (8 bytes, double)
-            point.gpsTime = view.getFloat64(offset, true); offset += 8;
+            checkBounds(8); point.gpsTime = view.getFloat64(offset, true); offset += 8;
         }
 
-        if (formatID >= 2) {
+        // RGB is in formats 2, 3, 4, 5
+        if (formatID >= 2 && formatID <= 5) {
             // RGB (3 * 2 bytes)
-            point.red = view.getUint16(offset, true); offset += 2;
-            point.green = view.getUint16(offset, true); offset += 2;
-            point.blue = view.getUint16(offset, true); offset += 2;
+            checkBounds(2); point.red = view.getUint16(offset, true); offset += 2;
+            checkBounds(2); point.green = view.getUint16(offset, true); offset += 2;
+            checkBounds(2); point.blue = view.getUint16(offset, true); offset += 2;
         }
 
-        if (formatID >= 3) {
-            // NIR (2 bytes) - format 3, 5
-            point.nir = view.getUint16(offset, true); offset += 2;
+        // NIR is in formats 3, 5
+        if (formatID === 3 || formatID === 5) {
+            // NIR (2 bytes)
+            checkBounds(2); point.nir = view.getUint16(offset, true); offset += 2;
         }
 
         // Format 4, 5: Wave packets (not commonly used, skipping for now)

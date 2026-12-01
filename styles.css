@@ -1133,3 +1133,248 @@ body {
 }
 
 [hidden] { display: none !important; }
+
+/* 3D Viewer Styles */
+.viewer3d-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    margin-bottom: 1rem;
+    align-items: flex-end;
+}
+
+.toolbar-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.toolbar-group label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.toolbar-group select,
+.toolbar-group input[type="range"] {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.875rem;
+    font-family: inherit;
+    transition: var(--transition-fast);
+    min-width: 140px;
+}
+
+.toolbar-group input[type="range"] {
+    min-width: 120px;
+    padding: 0;
+    accent-color: var(--primary);
+}
+
+.toolbar-group select:focus {
+    outline: none;
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.viewer3d-container {
+    position: relative;
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    min-height: 500px;
+}
+
+#viewer3dCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.viewer3d-info {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    right: 1rem;
+    display: flex;
+    gap: 1.5rem;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius);
+    font-size: 0.8125rem;
+    font-family: var(--font-mono);
+    backdrop-filter: blur(4px);
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.info-label {
+    color: rgba(255,255,255,0.8);
+}
+
+.info-value {
+    color: #10b981;
+    font-weight: 600;
+}
+
+.viewer3d-controls-help {
+    position: absolute;
+    bottom: 1rem;
+    left: 1rem;
+    right: 1rem;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    text-align: center;
+    backdrop-filter: blur(4px);
+}
+
+.viewer3d-controls-help kbd {
+    background: rgba(255,255,255,0.2);
+    padding: 0.125rem 0.375rem;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    margin: 0 0.125rem;
+}
+
+.measurement-tools {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+}
+
+.measurement-tools h4 {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 0.75rem;
+}
+
+.measure-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.measure-buttons .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+}
+
+.measure-buttons .btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.measurement-results {
+    min-height: 60px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.75rem;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+}
+
+.measurement-results .measure-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.measurement-results .measure-item:last-child {
+    border-bottom: none;
+}
+
+.measurement-results .measure-type {
+    color: var(--primary);
+    font-weight: 600;
+    min-width: 80px;
+}
+
+.measurement-results .measure-value {
+    flex: 1;
+}
+
+.measurement-results .measure-clear {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0.125rem;
+    border-radius: var(--radius);
+    transition: var(--transition-fast);
+}
+
+.measurement-results .measure-clear:hover {
+    background: var(--bg-hover);
+    color: var(--error);
+}
+
+@media (max-width: 768px) {
+    .viewer3d-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .toolbar-group {
+        width: 100%;
+    }
+    .toolbar-group select,
+    .toolbar-group input[type="range"] {
+        width: 100%;
+        min-width: auto;
+    }
+    .viewer3d-container {
+        min-height: 400px;
+    }
+    .viewer3d-info {
+        position: static;
+        background: var(--bg-secondary);
+        color: var(--text);
+        margin-bottom: 0.5rem;
+    }
+    .viewer3d-controls-help {
+        position: static;
+        background: var(--bg-secondary);
+        color: var(--text);
+    }
+    .measure-buttons {
+        flex-direction: column;
+    }
+    .measure-buttons .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}

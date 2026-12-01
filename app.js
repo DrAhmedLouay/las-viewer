@@ -2,6 +2,7 @@ class LiDARViewer {
     constructor() {
         this.parsedData = null;
         this.chart = null;
+        this.viewer3d = null;
         this.init();
     }
 
@@ -44,6 +45,23 @@ class LiDARViewer {
         this.panelTabs = document.querySelectorAll('.panel-tab');
 
         this.themeToggle = document.getElementById('themeToggle');
+
+        // 3D Viewer elements
+        this.viewer3dCanvas = document.getElementById('viewer3dCanvas');
+        this.renderModeSelect = document.getElementById('renderMode');
+        this.colorModeSelect = document.getElementById('colorMode');
+        this.pointSizeInput = document.getElementById('pointSize');
+        this.pointSizeValue = document.getElementById('pointSizeValue');
+        this.sampleRateSelect = document.getElementById('sampleRate');
+        this.renderedPointsEl = document.getElementById('renderedPoints');
+        this.fpsCounterEl = document.getElementById('fpsCounter');
+        this.controlsHelp = document.getElementById('controlsHelp');
+        this.measureDistanceBtn = document.getElementById('measureDistance');
+        this.measureElevationBtn = document.getElementById('measureElevation');
+        this.measureAreaBtn = document.getElementById('measureArea');
+        this.measureVolumeBtn = document.getElementById('measureVolume');
+        this.clearMeasurementsBtn = document.getElementById('clearMeasurements');
+        this.measurementResults = document.getElementById('measurementResults');
     }
 
     bindEvents() {
@@ -66,6 +84,22 @@ class LiDARViewer {
         });
 
         this.themeToggle.addEventListener('click', () => this.toggleTheme());
+
+        // 3D Viewer events
+        this.renderModeSelect.addEventListener('change', () => this.updateRenderMode());
+        this.colorModeSelect.addEventListener('change', () => this.updateColorMode());
+        this.pointSizeInput.addEventListener('input', (e) => {
+            this.pointSizeValue.textContent = e.target.value;
+            this.updatePointSize(parseFloat(e.target.value));
+        });
+        this.sampleRateSelect.addEventListener('change', () => this.rebuildPointCloud());
+
+        // Measurement tools
+        this.measureDistanceBtn.addEventListener('click', () => this.startMeasurement('distance'));
+        this.measureElevationBtn.addEventListener('click', () => this.startMeasurement('elevation'));
+        this.measureAreaBtn.addEventListener('click', () => this.startMeasurement('area'));
+        this.measureVolumeBtn.addEventListener('click', () => this.startMeasurement('volume'));
+        this.clearMeasurementsBtn.addEventListener('click', () => this.clearMeasurements());
 
         document.addEventListener('keydown', (e) => this.handleKeyboard(e));
     }
@@ -496,6 +530,12 @@ class LiDARViewer {
         document.querySelectorAll('.tab-panel').forEach(panel => {
             panel.classList.toggle('active', panel.id === `${tabName}Panel`);
         });
+
+        // Initialize 3D viewer when tab is selected
+        if (tabName === 'viewer3d' && !this.viewer3d) {
+            // Small delay to ensure panel is visible
+            setTimeout(() => this.init3DViewer(), 100);
+        }
     }
 
     switchPanel(panelName) {
@@ -588,6 +628,11 @@ class LiDARViewer {
             this.chart = null;
         }
 
+        if (this.viewer3d) {
+            this.viewer3d.dispose();
+            this.viewer3d = null;
+        }
+
         this.headerInfo.innerHTML = '';
         this.vlrsList.innerHTML = '';
         this.pointsTable.querySelector('thead tr').innerHTML = '';
@@ -595,6 +640,573 @@ class LiDARViewer {
         this.statsGrid.innerHTML = '';
         this.overviewCards.innerHTML = '';
         this.classificationFilter.innerHTML = '<option value="">الكل</option>';
+    }
+
+    // 3D Viewer Methods
+    init3DViewer() {
+        if (!this.parsedData || !this.parsedData.points || !window.THREE) {
+            console.warn('Three.js not available or no data');
+            return;
+        }
+
+        const canvas = this.viewer3dCanvas;
+        const container = canvas.parentElement;
+
+        // Initialize Three.js scene
+        this.viewer3d = {
+            scene: new THREE.Scene(),
+            camera: new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000000),
+            renderer: new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }),
+            controls: null,
+            pointCloud: null,
+            pointsGeometry: null,
+            pointsMaterial: null,
+            pointsData: null,
+            colors: null,
+            measurementMode: null,
+            measurementPoints: [],
+            measurementObjects: [],
+            fps: 0,
+            lastTime: performance.now(),
+            frameCount: 0
+        };
+
+        const { scene, camera, renderer, controls } = this.viewer3d;
+
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setClearColor(0x000000, 1);
+
+        // Camera position based on data bounds
+        const stats = this.parsedData.stats;
+        const center = new THREE.Vector3(stats.center.x, stats.center.y, stats.center.z);
+        const maxDim = Math.max(
+            stats.bounds.maxX - stats.bounds.minX,
+            stats.bounds.maxY - stats.bounds.minY,
+            stats.bounds.maxZ - stats.bounds.minZ
+        );
+        camera.position.set(center.x, center.y - maxDim * 1.5, center.z + maxDim * 1.5);
+        camera.lookAt(center);
+
+        // OrbitControls
+        this.viewer3d.controls = new THREE.OrbitControls(camera, renderer.domElement);
+        this.viewer3d.controls.enableDamping = true;
+        this.viewer3d.controls.dampingFactor = 0.05;
+        this.viewer3d.controls.screenSpacePanning = true;
+        this.viewer3d.controls.minDistance = 0.1;
+        this.viewer3d.controls.maxDistance = maxDim * 10;
+        this.viewer3d.controls.target.copy(center);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(1, 1, 1);
+        scene.add(dirLight);
+
+        const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
+        dirLight2.position.set(-1, -1, -1);
+        scene.add(dirLight2);
+
+        // Build initial point cloud
+        this.buildPointCloud();
+
+        // Start render loop
+        this.animate3D();
+
+        // Handle resize
+        window.addEventListener('resize', () => this.onViewerResize());
+    }
+
+    buildPointCloud() {
+        if (!this.viewer3d || !this.parsedData.points) return;
+
+        const points = this.parsedData.points;
+        const sampleRate = parseInt(this.sampleRateSelect.value) || 1;
+        const formatID = this.parsedData.header.pointDataFormatID;
+        const hasRGB = formatID === 2 || formatID === 3 || formatID === 5 || formatID === 7 || formatID === 8 || formatID === 9;
+
+        // Calculate color range for elevation/intensity
+        const stats = this.parsedData.stats;
+        const zMin = stats.bounds.minZ;
+        const zMax = stats.bounds.maxZ;
+        const iMin = stats.intensity.min;
+        const iMax = stats.intensity.max;
+
+        // Sample points
+        const sampledPoints = [];
+        const sampledColors = [];
+        const colorMode = this.colorModeSelect.value;
+
+        for (let i = 0; i < points.length; i += sampleRate) {
+            const p = points[i];
+            sampledPoints.push(p.x, p.y, p.z);
+
+            let color = new THREE.Color();
+
+            switch (colorMode) {
+                case 'elevation':
+                    const t = (p.z - zMin) / (zMax - zMin || 1);
+                    color.setHSL(0.6 * (1 - Math.max(0, Math.min(1, t))), 0.8, 0.5);
+                    break;
+                case 'intensity':
+                    const it = (p.intensity - iMin) / (iMax - iMin || 1);
+                    color.setHSL(0.6 * (1 - Math.max(0, Math.min(1, it))), 0.8, 0.5);
+                    break;
+                case 'classification':
+                    const classColors = {
+                        0: 0x808080, 1: 0x00ff00, 2: 0x0000ff, 3: 0xff0000,
+                        4: 0x00ffff, 5: 0xffff00, 6: 0xff00ff, 7: 0xffffff,
+                        8: 0x808000, 9: 0x008080, 10: 0x800080, 11: 0xffa500,
+                        12: 0xff00ff, 13: 0x00ff00, 14: 0x0000ff, 15: 0xffff00
+                    };
+                    color.setHex(classColors[p.classification] || 0x808080);
+                    break;
+                case 'rgb':
+                    if (hasRGB && p.red !== undefined) {
+                        color.setRGB(p.red / 65535, p.green / 65535, p.blue / 65535);
+                    } else {
+                        color.setHSL(0.6, 0.8, 0.5);
+                    }
+                    break;
+                case 'return':
+                    const returnColors = [0x808080, 0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff, 0x00ffff, 0xffffff];
+                    color.setHex(returnColors[p.returnNumber] || 0x808080);
+                    break;
+                default:
+                    color.setHSL(0.6, 0.8, 0.5);
+            }
+
+            sampledColors.push(color.r, color.g, color.b);
+        }
+
+        // Dispose old geometry/material
+        if (this.viewer3d.pointCloud) {
+            this.viewer3d.scene.remove(this.viewer3d.pointCloud);
+            if (this.viewer3d.pointsGeometry) this.viewer3d.pointsGeometry.dispose();
+            if (this.viewer3d.pointsMaterial) this.viewer3d.pointsMaterial.dispose();
+        }
+
+        // Create geometry
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(sampledPoints, 3));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(sampledColors, 3));
+        geometry.computeBoundingSphere();
+
+        this.viewer3d.pointsGeometry = geometry;
+        this.viewer3d.pointsData = sampledPoints;
+
+        // Create material based on render mode
+        this.updateRenderMode();
+
+        // Update rendered points count
+        this.renderedPointsEl.textContent = (sampledPoints.length / 3).toLocaleString();
+    }
+
+    updateRenderMode() {
+        if (!this.viewer3d) return;
+
+        const mode = this.renderModeSelect.value;
+        const pointSize = parseFloat(this.pointSizeInput.value) || 2;
+
+        // Remove old point cloud
+        if (this.viewer3d.pointCloud) {
+            this.viewer3d.scene.remove(this.viewer3d.pointCloud);
+            if (this.viewer3d.pointsMaterial) this.viewer3d.pointsMaterial.dispose();
+        }
+
+        let material;
+        if (mode === 'points') {
+            material = new THREE.PointsMaterial({
+                size: pointSize,
+                vertexColors: true,
+                sizeAttenuation: true,
+                transparent: true,
+                opacity: 0.8
+            });
+        } else if (mode === 'spheres') {
+            // Use InstancedMesh for spheres (more performant for large datasets)
+            // For simplicity, use Points with circle texture
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.beginPath();
+            ctx.arc(32, 32, 32, 0, Math.PI * 2);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+            const texture = new THREE.CanvasTexture(canvas);
+            
+            material = new THREE.PointsMaterial({
+                size: pointSize,
+                vertexColors: true,
+                sizeAttenuation: true,
+                map: texture,
+                alphaTest: 0.5,
+                transparent: true,
+                opacity: 0.8
+            });
+        } else if (mode === 'splats') {
+            // Square splats
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, 64, 64);
+            const texture = new THREE.CanvasTexture(canvas);
+            
+            material = new THREE.PointsMaterial({
+                size: pointSize,
+                vertexColors: true,
+                sizeAttenuation: true,
+                map: texture,
+                transparent: true,
+                opacity: 0.8
+            });
+        }
+
+        this.viewer3d.pointsMaterial = material;
+        this.viewer3d.pointCloud = new THREE.Points(this.viewer3d.pointsGeometry, material);
+        this.viewer3d.scene.add(this.viewer3d.pointCloud);
+    }
+
+    updateColorMode() {
+        this.buildPointCloud();
+    }
+
+    updatePointSize(size) {
+        if (this.viewer3d && this.viewer3d.pointsMaterial) {
+            this.viewer3d.pointsMaterial.size = size;
+        }
+    }
+
+    rebuildPointCloud() {
+        this.buildPointCloud();
+    }
+
+    animate3D() {
+        if (!this.viewer3d) return;
+
+        const { renderer, scene, camera, controls, pointCloud } = this.viewer3d;
+
+        controls.update();
+
+        // FPS calculation
+        const now = performance.now();
+        this.viewer3d.frameCount++;
+        if (now - this.viewer3d.lastTime >= 1000) {
+            this.viewer3d.fps = Math.round(this.viewer3d.frameCount * 1000 / (now - this.viewer3d.lastTime));
+            this.fpsCounterEl.textContent = this.viewer3d.fps;
+            this.viewer3d.frameCount = 0;
+            this.viewer3d.lastTime = now;
+        }
+
+        renderer.render(scene, camera);
+
+        requestAnimationFrame(() => this.animate3D());
+    }
+
+    onViewerResize() {
+        if (!this.viewer3d) return;
+
+        const container = this.viewer3dCanvas.parentElement;
+        const { camera, renderer } = this.viewer3d;
+
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    // Measurement Tools
+    startMeasurement(type) {
+        if (!this.viewer3d) return;
+
+        // Clear previous measurement mode
+        this.viewer3d.measurementMode = type;
+        this.viewer3d.measurementPoints = [];
+        this.clearMeasurementObjects();
+
+        // Update UI
+        document.querySelectorAll('.measure-buttons .btn').forEach(btn => btn.classList.remove('active'));
+        const btnMap = {
+            distance: this.measureDistanceBtn,
+            elevation: this.measureElevationBtn,
+            area: this.measureAreaBtn,
+            volume: this.measureVolumeBtn
+        };
+        if (btnMap[type]) btnMap[type].classList.add('active');
+
+        // Add click listener for measurements
+        this.addMeasurementListener();
+    }
+
+    addMeasurementListener() {
+        if (this.viewer3d._measureClickHandler) {
+            this.viewer3dCanvas.removeEventListener('click', this.viewer3d._measureClickHandler);
+        }
+
+        this.viewer3d._measureClickHandler = (event) => this.handleMeasurementClick(event);
+        this.viewer3dCanvas.addEventListener('click', this.viewer3d._measureClickHandler);
+    }
+
+    handleMeasurementClick(event) {
+        if (!this.viewer3d || !this.viewer3d.measurementMode) return;
+
+        const rect = this.viewer3dCanvas.getBoundingClientRect();
+        const mouse = new THREE.Vector2(
+            ((event.clientX - rect.left) / rect.width) * 2 - 1,
+            -((event.clientY - rect.top) / rect.height) * 2 + 1
+        );
+
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(mouse, this.viewer3d.camera);
+
+        // Intersect with point cloud
+        if (this.viewer3d.pointCloud) {
+            const intersects = raycaster.intersectObject(this.viewer3d.pointCloud);
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+                this.viewer3d.measurementPoints.push(point.clone());
+                this.addMeasurementMarker(point);
+
+                if (this.viewer3d.measurementMode === 'distance' && this.viewer3d.measurementPoints.length === 2) {
+                    this.calculateDistance();
+                } else if (this.viewer3d.measurementMode === 'elevation' && this.viewer3d.measurementPoints.length === 2) {
+                    this.calculateElevation();
+                } else if (this.viewer3d.measurementMode === 'area' && this.viewer3d.measurementPoints.length >= 3) {
+                    this.calculateArea();
+                } else if (this.viewer3d.measurementMode === 'volume' && this.viewer3d.measurementPoints.length >= 3) {
+                    this.calculateVolume();
+                }
+            }
+        }
+    }
+
+    addMeasurementMarker(point) {
+        const geometry = new THREE.SphereGeometry(0.5, 16, 16);
+        const material = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        const sphere = new THREE.Mesh(geometry, material);
+        sphere.position.copy(point);
+        this.viewer3d.scene.add(sphere);
+        this.viewer3d.measurementObjects.push(sphere);
+
+        // Add label
+        const label = this.createLabel(`P${this.viewer3d.measurementPoints.length}`, point);
+        this.viewer3d.scene.add(label);
+        this.viewer3d.measurementObjects.push(label);
+    }
+
+    createLabel(text, position) {
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.width = 256;
+        canvas.height = 64;
+        context.font = 'bold 32px Arial';
+        context.fillStyle = 'white';
+        context.strokeStyle = 'black';
+        context.lineWidth = 4;
+        context.textAlign = 'center';
+        context.strokeText(text, 128, 40);
+        context.fillText(text, 128, 40);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+        const sprite = new THREE.Sprite(material);
+        sprite.position.copy(position);
+        sprite.position.z += 2;
+        sprite.scale.set(10, 2.5, 1);
+        return sprite;
+    }
+
+    calculateDistance() {
+        const [p1, p2] = this.viewer3d.measurementPoints;
+        const dist = p1.distanceTo(p2);
+        
+        // Draw line
+        const geometry = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+        const material = new THREE.LineBasicMaterial({ color: 0xffff00, linewidth: 3 });
+        const line = new THREE.Line(geometry, material);
+        this.viewer3d.scene.add(line);
+        this.viewer3d.measurementObjects.push(line);
+
+        // Midpoint label
+        const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+        const label = this.createLabel(`${dist.toFixed(2)} m`, mid);
+        this.viewer3d.scene.add(label);
+        this.viewer3d.measurementObjects.push(label);
+
+        this.addMeasurementResult('المسافة', `${dist.toFixed(2)} m`, [p1, p2]);
+        this.viewer3d.measurementMode = null;
+    }
+
+    calculateElevation() {
+        const [p1, p2] = this.viewer3d.measurementPoints;
+        const diff = Math.abs(p1.z - p2.z);
+        const horizontalDist = Math.sqrt((p1.x - p2.x) ** 2 + (p1.y - p2.y) ** 2);
+        
+        // Draw vertical lines
+        const geometry = new THREE.BufferGeometry().setFromPoints([
+            p1, new THREE.Vector3(p1.x, p1.y, p2.z),
+            p2, new THREE.Vector3(p2.x, p2.y, p1.z)
+        ]);
+        const material = new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 2 });
+        const line = new THREE.LineSegments(geometry, material);
+        this.viewer3d.scene.add(line);
+        this.viewer3d.measurementObjects.push(line);
+
+        const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+        const label = this.createLabel(`ΔZ: ${diff.toFixed(2)} m`, mid);
+        this.viewer3d.scene.add(label);
+        this.viewer3d.measurementObjects.push(label);
+
+        this.addMeasurementResult('فرق الارتفاع', `${diff.toFixed(2)} m`, [p1, p2]);
+        this.viewer3d.measurementMode = null;
+    }
+
+    calculateArea() {
+        const points = this.viewer3d.measurementPoints;
+        // Calculate polygon area using shoelace formula (projected to XY plane)
+        let area = 0;
+        for (let i = 0; i < points.length; i++) {
+            const j = (i + 1) % points.length;
+            area += points[i].x * points[j].y;
+            area -= points[j].x * points[i].y;
+        }
+        area = Math.abs(area) / 2;
+
+        // Draw polygon
+        const geometry = new THREE.BufferGeometry().setFromPoints([...points, points[0]]);
+        const material = new THREE.LineBasicMaterial({ color: 0xff00ff, linewidth: 2 });
+        const line = new THREE.Line(geometry, material);
+        this.viewer3d.scene.add(line);
+        this.viewer3d.measurementObjects.push(line);
+
+        // Fill polygon
+        const shape = new THREE.Shape();
+        points.forEach((p, i) => {
+            if (i === 0) shape.moveTo(p.x, p.y);
+            else shape.lineTo(p.x, p.y);
+        });
+        shape.closePath();
+        const fillGeometry = new THREE.ShapeGeometry(shape);
+        const fillMaterial = new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.2, side: THREE.DoubleSide });
+        const fill = new THREE.Mesh(fillGeometry, fillMaterial);
+        fill.rotation.x = -Math.PI / 2;
+        fill.position.z = points[0].z;
+        this.viewer3d.scene.add(fill);
+        this.viewer3d.measurementObjects.push(fill);
+
+        const centroid = new THREE.Vector3();
+        points.forEach(p => centroid.add(p));
+        centroid.divideScalar(points.length);
+        const label = this.createLabel(`المساحة: ${area.toFixed(2)} m²`, centroid);
+        this.viewer3d.scene.add(label);
+        this.viewer3d.measurementObjects.push(label);
+
+        this.addMeasurementResult('المساحة', `${area.toFixed(2)} m²`, points);
+    }
+
+    calculateVolume() {
+        const points = this.viewer3d.measurementPoints;
+        // Simple volume estimation: area * average height
+        let area = 0;
+        for (let i = 0; i < points.length; i++) {
+            const j = (i + 1) % points.length;
+            area += points[i].x * points[j].y;
+            area -= points[j].x * points[i].y;
+        }
+        area = Math.abs(area) / 2;
+
+        const avgZ = points.reduce((sum, p) => sum + p.z, 0) / points.length;
+        const minZ = Math.min(...points.map(p => p.z));
+        const volume = area * (avgZ - minZ);
+
+        // Draw base polygon
+        const geometry = new THREE.BufferGeometry().setFromPoints([...points, points[0]]);
+        const material = new THREE.LineBasicMaterial({ color: 0xffa500, linewidth: 3 });
+        const line = new THREE.Line(geometry, material);
+        this.viewer3d.scene.add(line);
+        this.viewer3d.measurementObjects.push(line);
+
+        // Draw vertical walls
+        const wallGeometry = new THREE.BufferGeometry();
+        const wallPositions = [];
+        for (let i = 0; i < points.length; i++) {
+            const j = (i + 1) % points.length;
+            const p1 = points[i];
+            const p2 = points[j];
+            wallPositions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+            wallPositions.push(p1.x, p1.y, minZ, p2.x, p2.y, minZ);
+            wallPositions.push(p1.x, p1.y, p1.z, p1.x, p1.y, minZ);
+        }
+        wallGeometry.setAttribute('position', new THREE.Float32BufferAttribute(wallPositions, 3));
+        const wallMaterial = new THREE.LineBasicMaterial({ color: 0xffa500, transparent: true, opacity: 0.5 });
+        const walls = new THREE.LineSegments(wallGeometry, wallMaterial);
+        this.viewer3d.scene.add(walls);
+        this.viewer3d.measurementObjects.push(walls);
+
+        const centroid = new THREE.Vector3();
+        points.forEach(p => centroid.add(p));
+        centroid.divideScalar(points.length);
+        centroid.z = avgZ;
+        const label = this.createLabel(`الحجم: ${volume.toFixed(2)} m³`, centroid);
+        this.viewer3d.scene.add(label);
+        this.viewer3d.measurementObjects.push(label);
+
+        this.addMeasurementResult('الحجم', `${volume.toFixed(2)} m³`, points);
+    }
+
+    addMeasurementResult(type, value, points) {
+        const div = document.createElement('div');
+        div.className = 'measure-item';
+        div.innerHTML = `
+            <span class="measure-type">${type}</span>
+            <span class="measure-value">${value}</span>
+            <button class="measure-clear" title="حذف">×</button>
+        `;
+        div.querySelector('.measure-clear').addEventListener('click', () => {
+            div.remove();
+            this.removeMeasurementByPoints(points);
+        });
+        this.measurementResults.appendChild(div);
+    }
+
+    removeMeasurementByPoints(points) {
+        // Remove associated objects (simplified - removes last added)
+        if (this.viewer3d.measurementObjects.length > 0) {
+            const obj = this.viewer3d.measurementObjects.pop();
+            this.viewer3d.scene.remove(obj);
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                else obj.material.dispose();
+            }
+        }
+    }
+
+    clearMeasurements() {
+        this.clearMeasurementObjects();
+        this.measurementResults.innerHTML = '';
+        this.viewer3d.measurementMode = null;
+        this.viewer3d.measurementPoints = [];
+        document.querySelectorAll('.measure-buttons .btn').forEach(btn => btn.classList.remove('active'));
+        if (this.viewer3d._measureClickHandler) {
+            this.viewer3dCanvas.removeEventListener('click', this.viewer3d._measureClickHandler);
+        }
+    }
+
+    clearMeasurementObjects() {
+        this.viewer3d.measurementObjects.forEach(obj => {
+            this.viewer3d.scene.remove(obj);
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                else obj.material.dispose();
+            }
+        });
+        this.viewer3d.measurementObjects = [];
     }
 
     showWorkspace() {
